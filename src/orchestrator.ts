@@ -1056,25 +1056,126 @@ const CLOSE_GRACE_MS = 2000
 // How often a spawnAgent `progress` heartbeat reports
 const AGENT_HEARTBEAT_MS = 30_000
 
-// Agents are spawned with detached:true so they become their own
-// process group leader; this lets us kill the whole tree (agent +
-// any children it spawned, like dev servers) with one signal to
-// -pid instead of leaving orphans behind. Exported for reuse by
-// signal handling (Ctrl-C / SIGTERM).
+// Up to this many process table snapshots while freezing a tree.
+// Each pass catches processes forked before the previous pass's
+// SIGSTOP landed.
+const FREEZE_PASSES = 5
+
+export type ProcRow = { pid:number; ppid:number; pgid:number }
+
+// Agents are spawned with detached:true, so each one leads its own
+// process group. That group is not the whole tree: Claude Code's
+// Bash tool, for one, runs every command (a test run, a dev server)
+// in a new group, which a signal to -pid never reaches. So the
+// tree is found by following parent links while the agent is
+// still alive, frozen with SIGSTOP so nothing in it can fork past
+// the snapshot, and then every group and process in it gets
+// SIGKILL. A pid that is not a group leader is still killed
+// directly. Exported for reuse by signal handling (Ctrl-C /
+// SIGTERM).
 export function killProcessGroup (pid:number|undefined):void {
     if (pid === undefined) return
-    try {
-        process.kill(-pid, 'SIGKILL')
-    } catch {
-        // The group kill failed (e.g. the group was already
-        // reaped, or the pid is not a group leader). Fall back
-        // to killing the process directly so a still-running
-        // pid never escapes the kill.
-        try {
-            process.kill(pid, 'SIGKILL')
-        } catch {
-            // Process is already gone.
+    const { rows, selfPgid } = freezeTree(pid)
+
+    const groups = new Set<number>([pid])
+    for (const row of rows) groups.add(row.pgid)
+    for (const group of groups) {
+        // never the orchestrator's own group
+        if (group <= 1 || group === selfPgid) continue
+        sendSignal(-group, 'SIGKILL')
+    }
+    sendSignal(pid, 'SIGKILL')
+    for (const row of rows) sendSignal(row.pid, 'SIGKILL')
+}
+
+// Stops `root`, its group and every descendant, and returns the
+// descendants, with the orchestrator's own process group so the
+// kill can skip it.
+function freezeTree (root:number):{
+    rows:ProcRow[]
+    selfPgid:number|undefined
+} {
+    sendSignal(-root, 'SIGSTOP')
+    sendSignal(root, 'SIGSTOP')
+    const found = new Map<number, ProcRow>()
+    let selfPgid:number|undefined
+    for (let pass = 0; pass < FREEZE_PASSES; pass++) {
+        const table = readProcessTable()
+        selfPgid ??= table.find(r => r.pid === process.pid)?.pgid
+        let grew = false
+        for (const row of descendantsOf(root, table)) {
+            if (found.has(row.pid)) continue
+            found.set(row.pid, row)
+            sendSignal(row.pid, 'SIGSTOP')
+            grew = true
         }
+        if (!grew) break
+    }
+    return { rows: [...found.values()], selfPgid }
+}
+
+// Every process below `root`, found by following parent links,
+// whatever process group each one is in.
+export function descendantsOf (
+    root:number,
+    table:ProcRow[]
+):ProcRow[] {
+    const children = new Map<number, ProcRow[]>()
+    for (const row of table) {
+        const siblings = children.get(row.ppid)
+        if (siblings) {
+            siblings.push(row)
+        } else {
+            children.set(row.ppid, [row])
+        }
+    }
+    const out:ProcRow[] = []
+    const seen = new Set<number>([root])
+    const queue = [root]
+    while (queue.length > 0) {
+        const parent = queue.shift()!
+        for (const row of children.get(parent) ?? []) {
+            if (seen.has(row.pid)) continue
+            seen.add(row.pid)
+            out.push(row)
+            queue.push(row.pid)
+        }
+    }
+    return out
+}
+
+// Every process on the machine, from `ps`. Empty when ps is
+// missing or fails, which leaves only the kill of the root's group.
+function readProcessTable ():ProcRow[] {
+    let out:string
+    try {
+        out = execFileSync('ps', ['-A', '-o', 'pid=,ppid=,pgid='], {
+            encoding: 'utf8',
+            stdio: ['ignore', 'pipe', 'ignore'],
+        })
+    } catch {
+        return []
+    }
+    const rows:ProcRow[] = []
+    for (const line of out.split('\n')) {
+        const [pid, ppid, pgid] = line.trim().split(/\s+/).map(Number)
+        if (
+            Number.isInteger(pid) &&
+            Number.isInteger(ppid) &&
+            Number.isInteger(pgid)
+        ) {
+            rows.push({ pid, ppid, pgid })
+        }
+    }
+    return rows
+}
+
+// process.kill, ignoring a target that is already gone
+function sendSignal (target:number, signal:NodeJS.Signals):void {
+    try {
+        process.kill(target, signal)
+    } catch {
+        // already gone, or not a group leader
     }
 }
 

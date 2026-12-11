@@ -26,6 +26,7 @@ import {
     spawnAgent,
     killRunningAgents,
     killProcessGroup,
+    descendantsOf,
     ticketKey,
     blockerLabel,
     renderFinishSummary,
@@ -689,6 +690,9 @@ const MOCK_COMMIT_THEN_HANG = join(
 )
 const MOCK_GRANDCHILD_HANG = join(
     process.cwd(), 'test', 'mock-agent-grandchild-hang.js'
+)
+const MOCK_GRANDCHILD_OWN_GROUP = join(
+    process.cwd(), 'test', 'mock-agent-grandchild-own-group.js'
 )
 const MOCK_GRANDCHILD_EXIT = join(
     process.cwd(), 'test', 'mock-agent-grandchild-exit.js'
@@ -3498,6 +3502,69 @@ test('killRunningAgents - is a no-op when no agents ' +
     )
 })
 
+test('descendantsOf - follows parent links into ' +
+    'other process groups', t => {
+    const table = [
+        { pid: 10, ppid: 1, pgid: 10 },
+        // same group as the agent
+        { pid: 11, ppid: 10, pgid: 10 },
+        // a shell the agent started in its own group, and its child
+        { pid: 12, ppid: 10, pgid: 12 },
+        { pid: 13, ppid: 12, pgid: 12 },
+        // unrelated
+        { pid: 20, ppid: 1, pgid: 20 },
+        { pid: 21, ppid: 20, pgid: 20 },
+    ]
+    t.deepEqual(
+        descendantsOf(10, table)
+            .map(r => r.pid)
+            .sort((a, b) => a - b),
+        [11, 12, 13],
+        'every descendant is found, whatever its group'
+    )
+    t.deepEqual(
+        descendantsOf(99, table), [],
+        'an unknown pid has no descendants'
+    )
+})
+
+test('spawnAgent - timeout also kills a grandchild ' +
+    'in its own process group', async t => {
+    const logDir = mkdtempSync(
+        join(tmpdir(), 'redeye-owngroup-log-')
+    )
+    let grandchildPid:number|undefined
+    try {
+        const result = await spawnAgent({
+            prompt: 'test prompt',
+            agentCmd: MOCK_GRANDCHILD_OWN_GROUP,
+            model: null,
+            timeout: 5,
+            logPath: join(logDir, 'agent.log'),
+            cwd: logDir,
+        })
+        t.equal(result.timedOut, true, 'result reports the timeout')
+
+        grandchildPid = Number(
+            readFileSync(join(logDir, 'grandchild.pid'), 'utf8').trim()
+        )
+        t.equal(
+            await processGone(grandchildPid), true,
+            'the grandchild in its own group was killed too'
+        )
+    } finally {
+        // never leave the grandchild behind when the test fails
+        if (grandchildPid) {
+            try {
+                process.kill(grandchildPid, 'SIGKILL')
+            } catch {
+                // already gone
+            }
+        }
+        rmSync(logDir, { recursive: true, force: true })
+    }
+})
+
 test('killProcessGroup - falls back to a direct kill ' +
     'when the pid is not a group leader', async t => {
     // The child was not spawned detached, so it is not its own
@@ -3600,6 +3667,66 @@ test('CLI subprocess - SIGINT kills the running ' +
             'the agent\'s child process was killed too'
         )
     } finally {
+        rmSync(projectDir, {
+            recursive: true, force: true,
+        })
+    }
+})
+
+test('CLI subprocess - SIGINT kills an agent\'s ' +
+    'child in its own process group', async t => {
+    const projectDir = tmp()
+    let grandchildPid:number|undefined
+    try {
+        const { issuesDir } = scratchDirs(projectDir)
+
+        writeFileSync(
+            join(issuesDir, '01-hang.md'),
+            makeTicketBody({ status: 'ready-for-agent' }),
+        )
+
+        const child = spawn(process.execPath, [
+            CLI, MOCK_GRANDCHILD_OWN_GROUP,
+            '--spec', FEAT,
+            '--timeout', '30',
+        ], { cwd: projectDir })
+
+        const pidFile = join(projectDir, 'grandchild.pid')
+        const deadline = Date.now() + 15_000
+        while (
+            !existsSync(pidFile) &&
+            Date.now() < deadline
+        ) {
+            await new Promise(r => setTimeout(r, 100))
+        }
+        t.ok(
+            existsSync(pidFile),
+            'agent\'s grandchild process started'
+        )
+        grandchildPid = Number(
+            readFileSync(pidFile, 'utf8').trim()
+        )
+
+        child.kill('SIGINT')
+
+        const exitCode:number = await new Promise(resolve => {
+            child.on('exit', code => resolve(code ?? -1))
+        })
+
+        t.equal(exitCode, 130, 'CLI exits 130 on SIGINT')
+        t.equal(
+            await processGone(grandchildPid), true,
+            'the child in its own process group was killed'
+        )
+    } finally {
+        // never leave the grandchild behind when the test fails
+        if (grandchildPid) {
+            try {
+                process.kill(grandchildPid, 'SIGKILL')
+            } catch {
+                // already gone
+            }
+        }
         rmSync(projectDir, {
             recursive: true, force: true,
         })

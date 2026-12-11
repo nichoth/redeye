@@ -174,6 +174,15 @@ its tests.
   kills them all through `killProcessGroup`. Anything new that
   spawns joins that tracking. Signal handlers live only in
   `src/index.ts`.
+- `killProcessGroup` kills the whole process tree, not only the
+  group: agents start children in groups of their own (Claude
+  Code's Bash tool does, for every command), which a signal to
+  `-pid` never reaches. It walks parent links from `ps`, freezes
+  the tree with SIGSTOP, then sends SIGKILL to every group and
+  pid in it. Descendants are found only while the agent is
+  alive, so the timeout and signal paths catch them; once an
+  agent has exited by itself, its children in other groups are
+  reparented and out of reach.
 - While a run is on screen, output goes through `display.log` or
   an `onLine` callback; `StatusDisplay` repaints over bare
   `console` output.
