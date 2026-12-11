@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.11
+
+### Fixed
+
+Fewer memory leaks. Your computer wont feel like walking through mud anymore.
+
 ## 0.0.54
 
 ### Added
