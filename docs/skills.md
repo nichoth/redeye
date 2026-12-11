@@ -39,7 +39,7 @@ Should include a script that can be executed with `npmx`, like
 
 This is an example config for `docs/agents/issue-tracker.md`:
 
-```
+```md
 # Issue Tracker Config
 
 Where issues live: local markdown files under .scratch/ in this repo.
