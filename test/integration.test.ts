@@ -7438,7 +7438,9 @@ test('CLI subprocess - in-place path with adversarial ' +
             JSON.stringify({
                 adversarial: {
                     implement: 'claude -m opus',
-                    review: 'pi -m gpt4',
+                    // The review provider is preflighted, so use
+                    // the fake pi, not whatever is on the host PATH
+                    review: `${FAKE_PI} -m gpt4`,
                 },
             })
         )
