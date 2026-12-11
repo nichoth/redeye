@@ -28,6 +28,7 @@ so they can't drift as long as you install the skills with this package.
 - [Install](#install)
   * [Requirements](#requirements)
   * [Install Dependency Skills](#install-dependency-skills)
+- [Skills](#skills)
 - [Example Workflow](#example-workflow)
   * [Create Issues](#create-issues)
 - [Adversarial Review](#adversarial-review)
@@ -151,6 +152,49 @@ The Pocock skills are bundled with this git repo, at `src/skills/`.
 They are cloned with some metadata, visible in
 [src/skills/upstream.json](src/skills/upstream.json).
 That's how we prevent skill vs API drift.
+
+
+## Skills
+
+To install only the bundled skills, without the issue tracker config
+or `.redeye.json`, use [`skills`](https://skills.sh/) command line tool.
+
+List the skills in this repo:
+
+```sh
+npx skills add nichoth/redeye --list
+```
+
+Install all of them in the current project:
+
+```sh
+npx skills add nichoth/redeye
+```
+
+Install them in your home directory instead:
+
+```sh
+npx skills add nichoth/redeye -g
+```
+
+Install only some skills:
+
+```sh
+npx skills add nichoth/redeye --skill to-tickets grill
+```
+
+Install all of them for every agent, with no prompts:
+
+```sh
+npx skills add nichoth/redeye --all
+```
+
+> [!NOTE]
+> `redeye` reads tickets from `.scratch/<feature>/issues/`, and the
+> `to-tickets` skill writes them there only when the repo has the issue
+> tracker config from `npx redeye init` (`docs/agents/*` and the
+> `AGENTS.md` section). `npx skills add` installs the skills alone, so run
+> `npx redeye init` once per repo too, or write that config by hand.
 
 
 ## Example Workflow
