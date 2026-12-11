@@ -64,6 +64,7 @@ so they can't drift as long as you install the skills with this package.
   * [`--spec ` option](#--spec--option)
   * [`graph` command](#graph-command)
   * [`--prefer-subagent` option](#--prefer-subagent-option)
+  * [Extra harness arguments (`--`)](#extra-harness-arguments---)
   * [Environment Settings](#environment-settings)
 - [How It Works](#how-it-works)
   * [Worktrees](#worktrees)
