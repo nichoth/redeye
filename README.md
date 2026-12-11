@@ -29,6 +29,13 @@ so they can't drift as long as you install the skills with this package.
   * [Requirements](#requirements)
   * [Install Dependency Skills](#install-dependency-skills)
 - [Skills](#skills)
+  * [codebase-design](#codebase-design)
+  * [domain-modeling](#domain-modeling)
+  * [grill](#grill)
+  * [improve-codebase-architecture](#improve-codebase-architecture)
+  * [tdd](#tdd)
+  * [to-spec](#to-spec)
+  * [to-tickets](#to-tickets)
 - [Example Workflow](#example-workflow)
   * [Create Issues](#create-issues)
 - [Adversarial Review](#adversarial-review)
@@ -196,6 +203,66 @@ npx skills add nichoth/redeye --all
 > tracker config from `npx redeye init` (`docs/agents/*` and the
 > `AGENTS.md` section).
 >
+
+### codebase-design
+
+Shared vocabulary for designing deep modules.
+
+```sh
+npx skills add nichoth/redeye --skill codebase-design
+```
+
+### domain-modeling
+
+Build and sharpen a project's domain model, CONTEXT.md and ADRs.
+
+```sh
+npx skills add nichoth/redeye --skill domain-modeling
+```
+
+### grill
+
+A relentless interview to sharpen a plan or design, which also creates
+ADRs and glossary entries as you go.
+
+```sh
+npx skills add nichoth/redeye --skill grill
+```
+
+### improve-codebase-architecture
+
+Scan a codebase for deepening opportunities, present them as a visual HTML
+report, then grill through whichever one you pick.
+
+```sh
+npx skills add nichoth/redeye --skill improve-codebase-architecture
+```
+
+### tdd
+
+Test-driven development, red-green-refactor, for features and bug fixes.
+
+```sh
+npx skills add nichoth/redeye --skill tdd
+```
+
+### to-spec
+
+Turn the current conversation into a spec and publish it to the project
+issue tracker.
+
+```sh
+npx skills add nichoth/redeye --skill to-spec
+```
+
+### to-tickets
+
+Break a plan, spec, or the current conversation into tracer-bullet tickets
+with their blocking edges.
+
+```sh
+npx skills add nichoth/redeye --skill to-tickets
+```
 
 ---
 
