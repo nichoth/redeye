@@ -172,28 +172,10 @@ List the skills in this repo:
 npx skills add nichoth/redeye --list
 ```
 
-Install all of them in the current project:
+Install all skills in the current project:
 
 ```sh
 npx skills add nichoth/redeye
-```
-
-Install them in your home directory instead:
-
-```sh
-npx skills add nichoth/redeye -g
-```
-
-Install only some skills:
-
-```sh
-npx skills add nichoth/redeye --skill to-tickets grill
-```
-
-Install all of them for every agent, with no prompts:
-
-```sh
-npx skills add nichoth/redeye --all
 ```
 
 >
