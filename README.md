@@ -189,13 +189,15 @@ Install all of them for every agent, with no prompts:
 npx skills add nichoth/redeye --all
 ```
 
+>
 > [!NOTE]
 > `redeye` reads tickets from `.scratch/<feature>/issues/`, and the
 > `to-tickets` skill writes them there only when the repo has the issue
 > tracker config from `npx redeye init` (`docs/agents/*` and the
-> `AGENTS.md` section). `npx skills add` installs the skills alone, so run
-> `npx redeye init` once per repo too, or write that config by hand.
+> `AGENTS.md` section).
+>
 
+---
 
 ## Example Workflow
 
